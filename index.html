@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Café al Paso – Sistema Interno</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+:root{
+  --marron:#6b3e0a;
+  --amarillo:#fcd96b;
+  --blanco:#ffffff;
+}
+
+body{
+  margin:0;
+  font-family: Arial, sans-serif;
+  background: var(--blanco);
+  color: var(--marron);
+  font-size:18px;
+}
+
+header{
+  background:var(--marron);
+  color:white;
+  padding:15px 20px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+}
+
+header h1{
+  margin:0;
+  font-size:2rem;
+}
+
+header img{
+  width:80px;
+  height:80px;
+  border-radius:50%;
+  object-fit:cover;
+  border:3px solid var(--amarillo);
+}
+
+nav{
+  background:var(--amarillo);
+  padding:15px;
+  display:flex;
+  justify-content:center;
+  gap:15px;
+}
+
+nav button{
+  background:var(--marron);
+  color:white;
+  border:none;
+  padding:12px 20px;
+  font-size:1.1rem;
+  border-radius:10px;
+  cursor:pointer;
+}
+
+section{
+  display:none;
+  padding:20px;
+}
+
+input, select{
+  font-size:1.1rem;
+  padding:8px;
+  margin:5px 0;
+  width:100%;
+  max-width:300px;
+}
+
+button.action{
+  background:var(--marron);
+  color:white;
+  border:none;
+  padding:10px 15px;
+  font-size:1.1rem;
+  border-radius:10px;
+  cursor:pointer;
+  margin-top:10px;
+}
+
+table{
+  width:100%;
+  border-collapse:collapse;
+  margin-top:15px;
+}
+
+th, td{
+  border:2px solid var(--marron);
+  padding:10px;
+  text-align:center;
+}
+
+.delete{
+  background:red;
+  color:white;
+  border:none;
+  padding:6px 10px;
+  border-radius:6px;
+  cursor:pointer;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>☕ Café al Paso – Sistema Interno</h1>
+  <img src="logo.png" alt="Logo">
+</header>
+
+<nav>
+  <button onclick="mostrar('productos')">Productos</button>
+  <button onclick="mostrar('caja')">Caja</button>
+  <button onclick="mostrar('estadisticas')">Estadísticas</button>
+</nav>
+
+<!-- ================= PRODUCTOS ================= -->
+<section id="productos">
+  <h2>Productos</h2>
+
+  <input id="pNombre" placeholder="Nombre del producto">
+  <input id="pPrecio" type="number" placeholder="Precio">
+  <input id="pImg" placeholder="URL de imagen (opcional)">
+  <br>
+  <button class="action" onclick="agregarProducto()">Agregar</button>
+
+  <table id="tablaProductos"></table>
+</section>
+
+<!-- ================= CAJA ================= -->
+<section id="caja">
+  <h2>Cobrar</h2>
+
+  <select id="selectProducto"></select>
+  <input id="cantidad" type="number" value="1" min="1">
+  <br>
+  <button class="action" onclick="agregarCarrito()">Agregar al carrito</button>
+
+  <table id="tablaCarrito"></table>
+
+  <h2>Total: $<span id="total">0</span></h2>
+
+  <input id="entregado" type="number" placeholder="Monto entregado">
+  <br>
+  <button class="action" onclick="finalizarVenta()">Finalizar venta</button>
+
+  <h2>Vuelto: $<span id="vuelto">0</span></h2>
+</section>
+
+<!-- ================= ESTADÍSTICAS ================= -->
+<section id="estadisticas">
+  <h2>Estadísticas</h2>
+
+  <select id="filtro" onchange="cargarEstadisticas()">
+    <option value="dia">Hoy</option>
+    <option value="mes">Este mes</option>
+    <option value="anio">Este año</option>
+  </select>
+
+  <p>Ventas realizadas: <b><span id="cantVentas">0</span></b></p>
+  <p>Producto más vendido: <b><span id="topProducto">-</span></b></p>
+
+  <canvas id="grafico" height="120"></canvas>
+</section>
+
+<script>
+let productos = JSON.parse(localStorage.getItem("productos")) || [];
+let ventas = JSON.parse(localStorage.getItem("ventas")) || [];
+let carrito = [];
+
+function guardar(){
+  localStorage.setItem("productos", JSON.stringify(productos));
+  localStorage.setItem("ventas", JSON.stringify(ventas));
+}
+
+function mostrar(id){
+  document.querySelectorAll("section").forEach(s=>s.style.display="none");
+  document.getElementById(id).style.display="block";
+}
+
+mostrar("productos");
+
+/* ===== PRODUCTOS ===== */
+function agregarProducto(){
+  if(!pNombre.value || !pPrecio.value) return alert("Completar datos");
+  productos.push({nombre:pNombre.value, precio:+pPrecio.value, img:pImg.value});
+  guardar();
+  actualizarProductos();
+  pNombre.value=pPrecio.value=pImg.value="";
+}
+
+function eliminarProducto(i){
+  if(confirm("¿Eliminar producto?")){
+    productos.splice(i,1);
+    guardar();
+    actualizarProductos();
+  }
+}
+
+function actualizarProductos(){
+  let html="<tr><th>Nombre</th><th>Precio</th><th>Eliminar</th></tr>";
+  productos.forEach((p,i)=>{
+    html+=`<tr>
+      <td>${p.nombre}</td>
+      <td>$${p.precio}</td>
+      <td><button class="delete" onclick="eliminarProducto(${i})">X</button></td>
+    </tr>`;
+  });
+  tablaProductos.innerHTML=html;
+  selectProducto.innerHTML=productos.map((p,i)=>`<option value="${i}">${p.nombre} - $${p.precio}</option>`).join("");
+}
+
+actualizarProductos();
+
+/* ===== CAJA ===== */
+function agregarCarrito(){
+  let p = productos[selectProducto.value];
+  carrito.push({...p, cant:+cantidad.value});
+  actualizarCarrito();
+}
+
+function eliminarCarrito(i){
+  carrito.splice(i,1);
+  actualizarCarrito();
+}
+
+function actualizarCarrito(){
+  let html="<tr><th>Producto</th><th>Cant</th><th>Sub</th><th></th></tr>";
+  let t=0;
+  carrito.forEach((p,i)=>{
+    let sub=p.precio*p.cant;
+    t+=sub;
+    html+=`<tr>
+      <td>${p.nombre}</td>
+      <td>${p.cant}</td>
+      <td>$${sub}</td>
+      <td><button class="delete" onclick="eliminarCarrito(${i})">X</button></td>
+    </tr>`;
+  });
+  tablaCarrito.innerHTML=html;
+  total.textContent=t;
+}
+
+function finalizarVenta(){
+  let t=+total.textContent;
+  let e=+entregado.value;
+  if(e<t) return alert("Monto insuficiente");
+  vuelto.textContent=e-t;
+  ventas.push({fecha:new Date(), carrito});
+  guardar();
+  carrito=[];
+  actualizarCarrito();
+  alert("Venta registrada");
+}
+
+/* ===== ESTADÍSTICAS ===== */
+function cargarEstadisticas(){
+  let f=filtro.value;
+  let hoy=new Date();
+  let filtradas=ventas.filter(v=>{
+    let d=new Date(v.fecha);
+    if(f=="dia") return d.toDateString()==hoy.toDateString();
+    if(f=="mes") return d.getMonth()==hoy.getMonth() && d.getFullYear()==hoy.getFullYear();
+    return d.getFullYear()==hoy.getFullYear();
+  });
+
+  cantVentas.textContent=filtradas.length;
+
+  let conteo={};
+  filtradas.forEach(v=>v.carrito.forEach(p=>{
+    conteo[p.nombre]=(conteo[p.nombre]||0)+p.cant;
+  }));
+
+  let top=Object.keys(conteo).sort((a,b)=>conteo[b]-conteo[a])[0];
+  topProducto.textContent=top||"-";
+
+  new Chart(grafico,{
+    type:"bar",
+    data:{labels:Object.keys(conteo),datasets:[{data:Object.values(conteo)}]},
+    options:{plugins:{legend:{display:false}}}
+  });
+}
+</script>
+
+</body>
+</html>
